@@ -9,7 +9,6 @@ public class LiveDealsOptions
 
     /// <summary>
     /// Exchange rate: 1 USD = this many EUR. Default 0.92.
-    /// Used as fallback if dynamic rate fetching fails.
     /// </summary>
     public decimal UsdToEurRate { get; set; } = 0.92m;
 

@@ -2,10 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace GameShelf.Business.Services
 {
-    /// <summary>
+    
     /// Upgrades CheapShark / Steam CDN thumbnail URLs to higher-resolution store art.
     /// Prefer Steam header (460×215) — fits modern store tiles without soft upscaling.
-    /// </summary>
+    
     public static partial class GameImageUrlHelper
     {
         public static string? Upgrade(string? thumbUrl, string? steamAppId = null, bool highQuality = false)
