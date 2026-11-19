@@ -1,0 +1,40 @@
+@model GameShelf.Models.ViewModels.DealRatings.CommunityVerdictViewModel
+@{
+    var totalRatings = Model.TotalRatings;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<section class="community-verdict-panel gd-panel" aria-labelledby="cv-title">
+    <h2 id="cv-title" class="gd-panel-title">Community verdict</h2>
+    @if (totalRatings > 0)
+    {
+        <p class="gd-muted">Based on @totalRatings @(totalRatings == 1 ? "rating" : "ratings")</p>
+        <ul class="vbars">
+            <li class="vbar vbar--buy">
+                <div class="vbar-head">
+                    <span class="vbar-label"><span class="vdot" aria-hidden="true"></span>Buy now</span>
+                    <span><span class="vbar-val verdict-percentage">@Model.BuyNow.Percentage.ToString("F0", inv)%</span><span class="vbar-count">(@Model.BuyNow.Count)</span></span>
+                </div>
+                <div class="vbar-track"><span style="width:@Model.BuyNow.Percentage.ToString("0.##", inv)%"></span></div>
+            </li>
+            <li class="vbar vbar--wait">
+                <div class="vbar-head">
+                    <span class="vbar-label"><span class="vdot" aria-hidden="true"></span>Wait</span>
+                    <span><span class="vbar-val verdict-percentage">@Model.Wait.Percentage.ToString("F0", inv)%</span><span class="vbar-count">(@Model.Wait.Count)</span></span>
+                </div>
+                <div class="vbar-track"><span style="width:@Model.Wait.Percentage.ToString("0.##", inv)%"></span></div>
+            </li>
+            <li class="vbar vbar--skip">
+                <div class="vbar-head">
+                    <span class="vbar-label"><span class="vdot" aria-hidden="true"></span>Not worth it</span>
+                    <span><span class="vbar-val verdict-percentage">@Model.NotWorthIt.Percentage.ToString("F0", inv)%</span><span class="vbar-count">(@Model.NotWorthIt.Count)</span></span>
+                </div>
+                <div class="vbar-track"><span style="width:@Model.NotWorthIt.Percentage.ToString("0.##", inv)%"></span></div>
+            </li>
+        </ul>
+    }
+    else
+    {
+        <p class="gd-muted" style="margin-top:6px;">No verdicts yet. Be the first to rate this deal.</p>
+    }
+</section>

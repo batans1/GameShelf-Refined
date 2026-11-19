@@ -1,0 +1,65 @@
+@model GameShelf.Models.ViewModels.LiveDeals.LiveDealDto
+@{
+    var hasValidDealId = !string.IsNullOrEmpty(Model.DealId);
+    var customDealId = Model.CustomDealId;
+    var detailsUrl = (hasValidDealId || customDealId.HasValue)
+        ? Url.Action("GameDetails", "Platforms", new
+        {
+            dealId = hasValidDealId ? Model.DealId : null,
+            storeName = Model.StoreName,
+            customDealId = customDealId
+        })
+        : Model.DealUrl;
+
+    var onSale = Model.NormalPriceUsd > Model.SalePriceUsd;
+    var discount = (int)Math.Round(Model.SavingsPercent);
+
+    // Community verdict chip (only when the list provides percentages, e.g. Featured)
+    string? verdictKey = null;
+    string? verdictLabel = null;
+    double verdictPercent = 0;
+    if (Model.RatingCount > 0 && (Model.BuyNowPercent > 0 || Model.WaitPercent > 0 || Model.NotWorthItPercent > 0))
+    {
+        if (Model.BuyNowPercent >= Model.WaitPercent && Model.BuyNowPercent >= Model.NotWorthItPercent)
+        {
+            verdictKey = "buy"; verdictLabel = "Buy now"; verdictPercent = Model.BuyNowPercent;
+        }
+        else if (Model.WaitPercent >= Model.NotWorthItPercent)
+        {
+            verdictKey = "wait"; verdictLabel = "Wait"; verdictPercent = Model.WaitPercent;
+        }
+        else
+        {
+            verdictKey = "skip"; verdictLabel = "Not worth it"; verdictPercent = Model.NotWorthItPercent;
+        }
+    }
+}
+<a href="@detailsUrl" class="deal-wide" title="@Model.Title">
+    <span class="deal-media">
+        @if (!string.IsNullOrEmpty(Model.ThumbUrl))
+        {
+            <img src="@Model.ThumbUrl" alt="" width="460" height="215" loading="lazy" decoding="async" />
+        }
+        @if (discount > 0)
+        {
+            <span class="deal-badge">-@discount%</span>
+        }
+        @if (verdictKey != null)
+        {
+            <span class="deal-verdict deal-verdict--@verdictKey"><span class="deal-verdict-dot" aria-hidden="true"></span>@verdictLabel @verdictPercent.ToString("F0")%</span>
+        }
+    </span>
+    <span class="deal-body">
+        <span class="deal-title">@Model.Title</span>
+        <span class="deal-foot">
+            <span class="deal-store">@Model.StoreName</span>
+            <span class="deal-prices">
+                @if (onSale)
+                {
+                    <s class="deal-old">€@Model.NormalPriceEur.ToString("F2")</s>
+                }
+                <span class="deal-price">€@Model.SalePriceEur.ToString("F2")</span>
+            </span>
+        </span>
+    </span>
+</a>

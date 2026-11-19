@@ -1,0 +1,109 @@
+@model IEnumerable<GameShelf.Models.ViewModels.LiveDeals.LiveDealDto>
+@{
+    ViewData["Title"] = "Deals - " + (ViewData["PlatformName"] ?? "Platform");
+    var platformName = ViewData["PlatformName"] as string ?? "Deals";
+    var platformId = ViewData["PlatformId"] as Guid?;
+    var currentPage = (int)(ViewData["CurrentPage"] ?? 1);
+    var totalPages = (int)(ViewData["TotalPages"] ?? 1);
+    var totalDeals = (int)(ViewData["TotalDeals"] ?? 0);
+    var dealCount = Model?.Count() ?? 0;
+    var sortBy = ViewData["SortBy"] as string;
+    var minPrice = ViewData["MinPrice"] as decimal?;
+    var maxPrice = ViewData["MaxPrice"] as decimal?;
+    var minDiscount = ViewData["MinDiscount"] as int?;
+    var hasFilters = minPrice.HasValue || maxPrice.HasValue || minDiscount.HasValue || (!string.IsNullOrEmpty(sortBy) && sortBy != "discount");
+}
+
+<div class="gv-section-head">
+    <div>
+        <span class="gv-eyebrow">Store</span>
+        <h1>@platformName</h1>
+    </div>
+    <span class="gv-count">@totalDeals @(totalDeals == 1 ? "deal" : "deals")</span>
+</div>
+
+<form method="get" asp-action="Deals" asp-route-id="@platformId" class="gv-filters" aria-label="Filter deals">
+    <label>
+        Sort by
+        <select name="sortBy">
+            <option value="discount" selected="@(string.IsNullOrEmpty(sortBy) || sortBy == "discount")">Highest discount</option>
+            <option value="price_asc" selected="@(sortBy == "price_asc")">Price: low to high</option>
+            <option value="price_desc" selected="@(sortBy == "price_desc")">Price: high to low</option>
+        </select>
+    </label>
+    <label>
+        Min price (€)
+        <input type="number" name="minPrice" step="0.01" min="0" value="@minPrice" placeholder="0" />
+    </label>
+    <label>
+        Max price (€)
+        <input type="number" name="maxPrice" step="0.01" min="0" value="@maxPrice" placeholder="Any" />
+    </label>
+    <label>
+        Min discount (%)
+        <input type="number" name="minDiscount" min="0" max="100" value="@minDiscount" placeholder="0" />
+    </label>
+    <div class="gv-filters-actions">
+        @if (hasFilters)
+        {
+            <a asp-action="Deals" asp-route-id="@platformId" class="btn btn-outline-secondary">Reset</a>
+        }
+        <button type="submit" class="btn btn-primary">Apply filters</button>
+    </div>
+</form>
+
+@if (dealCount == 0)
+{
+    <div class="gv-empty">
+        @if (hasFilters)
+        {
+            <h2>No deals match your filters</h2>
+            <p>Try a lower minimum discount or a wider price range.</p>
+            <a asp-action="Deals" asp-route-id="@platformId" class="btn btn-primary">Clear filters</a>
+        }
+        else
+        {
+            <h2>Deals are still loading</h2>
+            <p>This store's deals sync in the background. Check back in a minute.</p>
+            <button type="button" class="btn btn-primary" onclick="location.reload()">Reload</button>
+        }
+    </div>
+}
+else
+{
+    <div class="gv-deal-grid">
+        @foreach (var deal in Model!)
+        {
+            @await Html.PartialAsync("_DealCard", deal)
+        }
+    </div>
+
+    @if (totalPages > 1)
+    {
+        <nav aria-label="Deals pagination" class="gv-pagination">
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-action="Deals"
+                       asp-route-id="@platformId"
+                       asp-route-page="@(currentPage - 1)"
+                       asp-route-sortBy="@sortBy"
+                       asp-route-minPrice="@minPrice"
+                       asp-route-maxPrice="@maxPrice"
+                       asp-route-minDiscount="@minDiscount">Previous</a>
+                </li>
+                <li class="page-item disabled"><span class="page-link">Page @currentPage of @totalPages</span></li>
+                <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-action="Deals"
+                       asp-route-id="@platformId"
+                       asp-route-page="@(currentPage + 1)"
+                       asp-route-sortBy="@sortBy"
+                       asp-route-minPrice="@minPrice"
+                       asp-route-maxPrice="@maxPrice"
+                       asp-route-minDiscount="@minDiscount">Next</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

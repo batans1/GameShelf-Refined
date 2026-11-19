@@ -1,0 +1,29 @@
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using GameShelf.Data.Persistance
+@inject SignInManager<IdentityUser> SignInManager
+@inject UserManager<IdentityUser> UserManager
+@inject ApplicationDbContext DbContext
+
+@if (SignInManager.IsSignedIn(User))
+{
+    var user = await UserManager.GetUserAsync(User);
+    var name = user?.UserName ?? User.Identity?.Name ?? "U";
+    var initial = name.Trim().Length > 0 ? name.Trim()[0].ToString().ToUpperInvariant() : "?";
+    var profile = user == null ? null : await DbContext.UserProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == user.Id);
+    var avatar = string.IsNullOrWhiteSpace(profile?.AvatarPath) ? null : profile!.AvatarPath;
+    <a class="gv-me-btn" href="/profiles/me" title="@name" aria-label="Profile">
+        @if (!string.IsNullOrEmpty(avatar))
+        {
+            <img src="@avatar" alt="" />
+        }
+        else
+        {
+            <span>@initial</span>
+        }
+    </a>
+}
+else
+{
+    <a class="gv-login-btn" asp-area="Identity" asp-page="/Account/Login" title="Log in">Login</a>
+}

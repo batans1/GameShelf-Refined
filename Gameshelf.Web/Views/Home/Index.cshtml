@@ -1,0 +1,36 @@
+@model IEnumerable<GameShelf.Models.ViewModels.Platforms.PlatformViewModel>
+@{
+    ViewData["Title"] = "Home";
+}
+
+<section class="gv-hero art-fade home-hero" aria-labelledby="home-title">
+    <img class="gv-hero-art" src="/images/hero-bg.jpg?v=@(ViewBag.HeroImageVersion)" alt="" fetchpriority="high" decoding="async" />
+    <div class="gv-hero-body">
+        <div class="gv-hero-copy">
+            <span class="pill">GameShelf</span>
+            <h1 id="home-title">Find the best game deals</h1>
+            <p>Steam, GOG and Epic discounts in one place. Open a store to browse live sales.</p>
+        </div>
+    </div>
+</section>
+
+<section class="home-stores" aria-labelledby="home-stores-title">
+    <div class="gv-section-head" style="margin-bottom:16px;">
+        <h2 id="home-stores-title">Stores</h2>
+    </div>
+    <div class="gv-platform-grid">
+        @if (Model != null)
+        {
+            @foreach (var platform in Model)
+            {
+                <a asp-controller="Platforms" asp-action="Deals" asp-route-id="@platform.Id" class="platform-tile card art-fade">
+                    @if (platform.Images?.FirstOrDefault() is var img && img != null)
+                    {
+                        <img src="@img.ImagePath" alt="" width="640" height="360" loading="lazy" decoding="async" />
+                    }
+                    <span class="price-chip">@platform.Name</span>
+                </a>
+            }
+        }
+    </div>
+</section>

@@ -1,0 +1,59 @@
+@model IEnumerable<GameShelf.Models.ViewModels.LiveDeals.LiveDealDto>
+@{
+    ViewData["Title"] = "Search Results";
+    var query = ViewData["Query"] as string ?? "";
+    var currentPage = (int)(ViewData["CurrentPage"] ?? 1);
+    var totalPages = (int)(ViewData["TotalPages"] ?? 0);
+    var totalDeals = (int)(ViewData["TotalDeals"] ?? 0);
+}
+
+<div class="gv-section-head">
+    <div>
+        <span class="gv-eyebrow">Search</span>
+        <h1>@(string.IsNullOrWhiteSpace(query) ? "Search deals" : $"Results for “{query}”")</h1>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(query))
+    {
+        <span class="gv-count">@totalDeals @(totalDeals == 1 ? "deal" : "deals")</span>
+    }
+</div>
+
+@if (string.IsNullOrWhiteSpace(query))
+{
+    <div class="gv-empty">
+        <h2>What are you looking for?</h2>
+        <p>Type a game title in the search bar above to compare prices across all stores.</p>
+    </div>
+}
+else if (!Model.Any())
+{
+    <div class="gv-empty">
+        <h2>No deals found for “@query”</h2>
+        <p>Check the spelling or try a shorter title.</p>
+        <a asp-action="Index" class="btn btn-primary">Browse stores</a>
+    </div>
+}
+else
+{
+    <div class="gv-deal-grid">
+        @foreach (var deal in Model)
+        {
+            @await Html.PartialAsync("_DealCard", deal)
+        }
+    </div>
+
+    @if (totalPages > 1)
+    {
+        <nav aria-label="Search results pagination" class="gv-pagination">
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="Search" asp-route-query="@query" asp-route-page="@(currentPage - 1)">Previous</a>
+                </li>
+                <li class="page-item disabled"><span class="page-link">Page @currentPage of @totalPages</span></li>
+                <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="Search" asp-route-query="@query" asp-route-page="@(currentPage + 1)">Next</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

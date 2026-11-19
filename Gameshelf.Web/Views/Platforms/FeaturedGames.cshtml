@@ -1,0 +1,49 @@
+@model IEnumerable<GameShelf.Models.ViewModels.LiveDeals.LiveDealDto>
+@{
+    ViewData["Title"] = "Featured Games";
+    var currentPage = (int)(ViewData["CurrentPage"] ?? 1);
+    var totalPages = (int)(ViewData["TotalPages"] ?? 1);
+    var totalDeals = (int)(ViewData["TotalDeals"] ?? 0);
+    var dealCount = Model?.Count() ?? 0;
+}
+
+<div class="gv-section-head">
+    <div>
+        <span class="gv-eyebrow">Community picks</span>
+        <h1>Featured games</h1>
+    </div>
+    <span class="gv-count">@totalDeals @(totalDeals == 1 ? "deal" : "deals")</span>
+</div>
+
+@if (dealCount == 0)
+{
+    <div class="gv-empty">
+        <h2>No featured games yet</h2>
+        <p>Games appear here once the community starts rating deals. Open a store and share your verdict on a deal.</p>
+        <a asp-action="Index" class="btn btn-primary">Browse stores</a>
+    </div>
+}
+else
+{
+    <div class="gv-deal-grid">
+        @foreach (var deal in Model!)
+        {
+            @await Html.PartialAsync("_DealCard", deal)
+        }
+    </div>
+
+    @if (totalPages > 1)
+    {
+        <nav aria-label="Featured games pagination" class="gv-pagination">
+            <ul class="pagination justify-content-center mb-0">
+                <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                    <a class="page-link" asp-action="FeaturedGames" asp-route-page="@(currentPage - 1)">Previous</a>
+                </li>
+                <li class="page-item disabled"><span class="page-link">Page @currentPage of @totalPages</span></li>
+                <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                    <a class="page-link" asp-action="FeaturedGames" asp-route-page="@(currentPage + 1)">Next</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

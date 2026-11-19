@@ -1,0 +1,133 @@
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using GameShelf.Data.Persistance
+@inject SignInManager<IdentityUser> SignInManager
+@inject UserManager<IdentityUser> UserManager
+@inject ApplicationDbContext DbContext
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0a0d" />
+    <title>@ViewData["Title"] - GameShelf</title>
+    @* Connections for fonts + deal artwork are opened before the CSS/HTML even asks for them. *@
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.cloudflare.steamstatic.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@@400..800&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
+</head>
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var bodyClass = (controller, action) switch
+    {
+        ("Home", "Index") => "page-home",
+        ("Platforms", "Deals") => "page-deals",
+        ("Platforms", "FeaturedGames") => "page-featured",
+        ("Platforms", "Search") => "page-search",
+        ("Platforms", "Index") => "page-stores",
+        ("Platforms", "GameDetails") => "page-game",
+        _ => null
+    };
+    var path = Context.Request.Path.Value ?? "";
+    var storesActive = path.Contains("/Platforms", StringComparison.OrdinalIgnoreCase) && !path.Contains("Featured", StringComparison.OrdinalIgnoreCase) && !path.Contains("Search", StringComparison.OrdinalIgnoreCase);
+    var featuredActive = path.Contains("Featured", StringComparison.OrdinalIgnoreCase);
+    var routeUsername = ViewContext.RouteData.Values["username"]?.ToString();
+    var onOwnProfile = controller == "Profile" && SignInManager.IsSignedIn(User)
+        && (action == "Me" || string.Equals(routeUsername, User.Identity?.Name, StringComparison.OrdinalIgnoreCase));
+    var searchValue = controller == "Platforms" && action == "Search" ? Context.Request.Query["query"].ToString() : "";
+
+    string? cornerName = null;
+    string? cornerAvatar = null;
+    string? cornerInitial = null;
+    if (SignInManager.IsSignedIn(User))
+    {
+        var user = await UserManager.GetUserAsync(User);
+        cornerName = user?.UserName ?? User.Identity?.Name ?? "User";
+        cornerInitial = string.IsNullOrEmpty(cornerName) ? "?" : cornerName.Trim()[0].ToString().ToUpperInvariant();
+        var profile = user == null ? null : await DbContext.UserProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == user.Id);
+        cornerAvatar = string.IsNullOrWhiteSpace(profile?.AvatarPath) ? null : profile!.AvatarPath;
+    }
+}
+<body class="@bodyClass">
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="gv-app">
+    <div class="gv-left">
+        <a class="gv-brand" asp-controller="Home" asp-action="Index" aria-label="GameShelf home">
+            <img src="~/images/logo.png" alt="GameShelf" width="72" height="72" decoding="async" />
+        </a>
+        <aside class="gv-sidebar">
+            <nav class="gv-nav" aria-label="Main">
+                <a class="@(storesActive ? "active" : null)" asp-controller="Platforms" asp-action="Index" aria-current="@(storesActive ? "page" : null)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.4-4.2A1 1 0 016.35 4h11.3a1 1 0 01.95.8L20 9"/><path d="M4 9a2.67 2.67 0 005.33 0 2.67 2.67 0 005.34 0A2.67 2.67 0 0020 9"/><path d="M5 12v8h14v-8"/><path d="M10 20v-4h4v4"/></svg>
+                    <span>Stores</span>
+                </a>
+                <a class="@(featuredActive ? "active" : null)" asp-controller="Platforms" asp-action="FeaturedGames" aria-current="@(featuredActive ? "page" : null)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.85-4.25 4.15 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.65l5.9-.85L12 3.5z"/></svg>
+                    <span>Featured</span>
+                </a>
+                @if (User.IsInRole("Admin"))
+                {
+                    <a asp-controller="Admin" asp-action="Index">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.2-3.6"/></svg>
+                        <span>Admin</span>
+                    </a>
+                }
+                @if (User.IsInRole("PlatformOwner"))
+                {
+                    <a asp-controller="Platforms" asp-action="Manage">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+                        <span>My stores</span>
+                    </a>
+                }
+            </nav>
+        </aside>
+    </div>
+
+    <div class="gv-main">
+        <header class="gv-header">
+            <a class="gv-header-brand" asp-controller="Home" asp-action="Index" aria-label="GameShelf home">
+                <img src="~/images/logo.png" alt="" width="44" height="44" decoding="async" />
+            </a>
+            <form class="gv-search" role="search" asp-controller="Platforms" asp-action="Search" method="get">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+                <input type="search" name="query" placeholder="Search games" aria-label="Search games" value="@searchValue" autocomplete="off" />
+                <button type="submit">Search</button>
+            </form>
+            @if (SignInManager.IsSignedIn(User) && !onOwnProfile)
+            {
+                <a class="gv-corner" href="/profiles/me" aria-label="Your profile: @cornerName">
+                    @if (!string.IsNullOrEmpty(cornerAvatar))
+                    {
+                        <img src="@cornerAvatar" alt="" class="gv-corner-avatar" />
+                    }
+                    else
+                    {
+                        <span class="gv-corner-avatar gv-corner-initial" aria-hidden="true">@cornerInitial</span>
+                    }
+                    <span class="gv-corner-name">@cornerName</span>
+                </a>
+            }
+            else if (!SignInManager.IsSignedIn(User))
+            {
+                <a class="gv-corner gv-corner-login" asp-area="Identity" asp-page="/Account/Login">Log in</a>
+            }
+        </header>
+        <main id="main" role="main">
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/deal-interactions.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,329 @@
+@model GameShelf.Models.ViewModels.GameDeals.GameDealDetailsViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var isAdmin = User.IsInRole("Admin");
+    var inSavingsCart = (bool?)ViewData["InSavingsCart"] == true;
+
+    var onSale = Model.NormalPriceUsd > Model.SalePriceUsd;
+    var savingsEur = Model.NormalPriceEur - Model.SalePriceEur;
+    var discount = (int)Math.Round(Model.SavingsPercent);
+
+    // Hero: the small image is usually already in the browser cache (the deals grid just showed it),
+    // so it paints instantly; the HD art is fetched in the background and swapped in when ready.
+    var heroHd = Model.ThumbUrl;
+    var heroLow = string.IsNullOrEmpty(Model.ThumbLowUrl) ? Model.ThumbUrl : Model.ThumbLowUrl;
+    var swapHd = !string.IsNullOrEmpty(heroHd) && heroHd != heroLow;
+
+    // Data for the verdict partials
+    ViewData["DealId"] = Model.DealId;
+    ViewData["CustomDealId"] = Model.CustomDealId;
+    ViewData["StoreName"] = Model.StoreName;
+}
+
+<article class="gd">
+    <a asp-action="FeaturedGames" class="gs-back-link gd-back" id="gdBack">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        Back to deals
+    </a>
+
+    <section class="gd-hero" aria-labelledby="gd-title">
+        @if (!string.IsNullOrEmpty(heroLow))
+        {
+            <img id="gdHeroImg" class="gd-hero-img" src="@heroLow" alt="" fetchpriority="high" decoding="async" data-hd="@(swapHd ? heroHd : null)" />
+        }
+        else
+        {
+            <div class="gd-hero-empty">No image available</div>
+        }
+        <div class="gd-hero-copy">
+            @if (!string.IsNullOrEmpty(Model.StoreName))
+            {
+                <span class="gd-store">@Model.StoreName</span>
+            }
+            <h1 id="gd-title" class="gd-title">@Model.Title</h1>
+        </div>
+    </section>
+
+    <div class="gd-grid">
+        <aside class="gd-side" aria-label="Price and community verdict">
+            <section class="gd-buy" aria-label="Price">
+                <div class="gd-price-row">
+                    <span class="gd-price">€@Model.SalePriceEur.ToString("F2")</span>
+                    @if (onSale)
+                    {
+                        <s class="gd-price-old">€@Model.NormalPriceEur.ToString("F2")</s>
+                        <span class="gd-discount">-@discount%</span>
+                    }
+                </div>
+                @if (onSale && savingsEur > 0)
+                {
+                    <p class="gd-save">You save €@savingsEur.ToString("F2")</p>
+                }
+                <p class="gd-fx">Converted from $@Model.SalePriceUsd.ToString("F2") USD</p>
+
+                <a href="@Model.DealUrl" target="_blank" rel="noopener noreferrer"
+                   class="btn btn-primary btn-lg view-deal-btn gd-cta"
+                   data-deal-id="@(Model.DealId ?? "")"
+                   data-store-name="@Model.StoreName"
+                   data-game-title="@Model.Title"
+                   data-deal-url="@Model.DealUrl">
+                    View deal on @Model.StoreName
+                </a>
+                @if (isAuthenticated)
+                {
+                    <button type="button"
+                            id="savingsCartBtn"
+                            class="btn @(inSavingsCart ? "btn-outline-danger" : "btn-outline-success") gd-cart"
+                            data-game-deal-id="@Model.GameDealId"
+                            data-in-cart="@(inSavingsCart ? "true" : "false")">
+                        @(inSavingsCart ? "Remove from Savings Cart" : "Add to Savings Cart")
+                    </button>
+                }
+            </section>
+
+            @await Html.PartialAsync("_CommunityVerdictPanel", Model.Rating.CommunityVerdict)
+        </aside>
+
+        <div class="gd-main">
+            @await Html.PartialAsync("_DealVerdictSelector", Model.Rating)
+
+            <!-- Reviews Section (auto-loaded) -->
+            <section id="reviewsSection" class="gd-panel" aria-labelledby="reviews-title">
+                <h2 id="reviews-title" class="gd-panel-title mb-3">Community reviews</h2>
+                <div id="reviewsContent">
+                    <p class="text-muted mb-0">Loading reviews…</p>
+                </div>
+            </section>
+        </div>
+    </div>
+</article>
+
+@section Scripts {
+    <script>
+        (function() {
+            const dealId = @Html.Raw(Json.Serialize(Model.DealId ?? ""));
+            const customDealId = @Html.Raw(Model.CustomDealId.HasValue ? $"\"{Model.CustomDealId.Value}\"" : "null");
+            const storeName = @Html.Raw(Json.Serialize(Model.StoreName));
+            const isAdmin = @Html.Raw(Json.Serialize(isAdmin));
+            const savingsCartBtn = document.getElementById('savingsCartBtn');
+            
+            // Handle verdict submission
+            document.querySelectorAll('.submit-verdict').forEach(function(btn) {
+                btn.addEventListener('click', async function(e) {
+                    e.preventDefault();
+                    const verdict = this.getAttribute('data-verdict');
+                    const dealIdValue = this.getAttribute('data-deal-id');
+                    const customDealIdValue = this.getAttribute('data-custom-deal-id');
+                    const storeNameValue = this.getAttribute('data-store-name');
+                    
+                    // Get selected reason
+                    const reasonRadio = document.querySelector(`input[name="reasonId"][data-verdict="${verdict}"]:checked`);
+                    if (!reasonRadio) {
+                        alert('Please select a reason for your verdict');
+                        return;
+                    }
+                    
+                    const reasonId = parseInt(reasonRadio.value);
+                    
+                    // Map verdict string to API enum integer (BuyNow=1, Wait=2, NotWorthIt=3)
+                    const verdictMap = { 'BuyNow': 1, 'Wait': 2, 'NotWorthIt': 3 };
+                    const verdictInt = verdictMap[verdict] || 1;
+                    
+                    // Get review text (IDs: reviewText_buyNow, reviewText_wait, reviewText_notWorthIt)
+                    const reviewTextarea = document.getElementById('reviewText_' + verdict.charAt(0).toLowerCase() + verdict.slice(1).replace(/\s+/g, ''));
+                    const reviewText = reviewTextarea ? reviewTextarea.value.trim() : null;
+                    
+                    try {
+                        const res = await fetch('/api/deal-ratings', {
+                            method: 'POST',
+                            headers: { 
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                dealId: dealIdValue || null,
+                                customDealId: customDealIdValue || null,
+                                storeName: storeNameValue,
+                                verdict: verdictInt,
+                                reasonId: reasonId,
+                                reviewText: reviewText || null
+                            })
+                        });
+                        
+                        if (res.ok) {
+                            const payload = await res.json();
+                            if (payload?.moderationWarning) {
+                                alert(payload.moderationWarning);
+                            }
+                            // Show success message and reload
+                            const successMsg = document.createElement('div');
+                            successMsg.className = 'alert alert-success position-fixed top-0 start-50 translate-middle-x mt-3';
+                            successMsg.style.zIndex = '9999';
+                            successMsg.textContent = '✓ Verdict saved!';
+                            document.body.appendChild(successMsg);
+                            
+                            setTimeout(() => {
+                                window.location.reload();
+                            }, 500);
+                        } else if (res.status === 401) {
+                            alert('Please log in to rate deals');
+                        } else {
+                            let errMsg = 'Please try again.';
+                            try {
+                                const error = await res.json();
+                                errMsg = error.error || errMsg;
+                            } catch (_) {
+                                errMsg = 'Server error (status ' + res.status + '). Check if the database migration has been applied.';
+                            }
+                            alert('Failed to save verdict: ' + errMsg);
+                        }
+                    } catch (err) {
+                        console.error('Failed to save verdict:', err);
+                        alert('Failed to save verdict: ' + (err.message || 'Please try again.'));
+                    }
+                });
+            });
+            
+            async function loadCommunityReviews() {
+                const content = document.getElementById('reviewsContent');
+                let endpoint;
+                if (customDealId && customDealId !== '') {
+                    endpoint = `/api/deal-ratings/custom/${customDealId}/reviews`;
+                } else if (dealId && dealId !== '') {
+                    endpoint = `/api/deal-ratings/${encodeURIComponent(dealId)}/reviews`;
+                } else {
+                    content.innerHTML = '<p class="text-muted mb-0">No deal context for reviews.</p>';
+                    return;
+                }
+
+                try {
+                    const res = await fetch(endpoint);
+                    if (!res.ok) {
+                        content.innerHTML = '<p class="text-muted mb-0">Could not load reviews.</p>';
+                        return;
+                    }
+                    const reviews = await res.json();
+                    displayReviews(reviews);
+                } catch (err) {
+                    console.error('Failed to load reviews:', err);
+                    content.innerHTML = '<p class="text-muted mb-0">Could not load reviews.</p>';
+                }
+            }
+
+            function displayReviews(reviews) {
+                const content = document.getElementById('reviewsContent');
+
+                if (!reviews || reviews.length === 0) {
+                    content.innerHTML = '<p class="text-muted mb-0">No written reviews yet — be the first to leave one.</p>';
+                    return;
+                }
+
+                let html = '';
+                reviews.forEach(function(review) {
+                    const textColorClass = review.verdict === 'BuyNow' || review.verdict === 1 ? 'text-success'
+                                         : review.verdict === 'Wait' || review.verdict === 2 ? 'text-warning'
+                                         : 'text-danger';
+                    const deleteBtn = isAdmin ? `
+                        <button class="btn btn-sm btn-outline-danger delete-review-text mt-2" data-rating-id="${review.id}">
+                            Remove review text
+                        </button>` : '';
+
+                    html += `
+                        <div class="review-item mb-3 p-3 border rounded">
+                            <div class="d-flex justify-content-between mb-2">
+                                <a class="fw-bold text-decoration-none" href="/profile/${encodeURIComponent(review.userName)}">${escapeHtml(review.userName)}</a>
+                                <small class="text-muted">${new Date(review.createdAt).toLocaleDateString()}</small>
+                            </div>
+                            <div class="mb-2">
+                                <span class="badge bg-light border ${textColorClass} fw-medium">${escapeHtml(review.reasonText || '')}</span>
+                            </div>
+                            <p class="mb-0">${escapeHtml(review.reviewText || '')}</p>
+                            ${deleteBtn}
+                        </div>
+                    `;
+                });
+                content.innerHTML = html;
+                wireAdminReviewDelete();
+            }
+
+            loadCommunityReviews();
+            
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            function wireAdminReviewDelete() {
+                if (!isAdmin) return;
+
+                document.querySelectorAll('.delete-review-text').forEach(btn => {
+                    btn.addEventListener('click', async function() {
+                        const ratingId = this.getAttribute('data-rating-id');
+                        if (!ratingId) return;
+                        if (!confirm('Remove written review text for this rating?')) return;
+
+                        const res = await fetch(`/api/deal-ratings/${ratingId}/review-text`, {
+                            method: 'DELETE'
+                        });
+
+                        if (res.ok) {
+                            this.closest('.review-item')?.remove();
+                        } else {
+                            alert('Failed to remove review text.');
+                        }
+                    });
+                });
+            }
+            
+            // Click tracking is handled by deal-interactions.js globally
+            if (savingsCartBtn) {
+                savingsCartBtn.addEventListener('click', async function() {
+                    const gameDealId = this.getAttribute('data-game-deal-id');
+                    const inCart = this.getAttribute('data-in-cart') === 'true';
+                    const method = inCart ? 'DELETE' : 'POST';
+                    const res = await fetch(`/api/savings-cart/${gameDealId}`, { method });
+                    if (!res.ok) {
+                        alert('Could not update savings cart.');
+                        return;
+                    }
+
+                    const nextInCart = !inCart;
+                    this.setAttribute('data-in-cart', nextInCart ? 'true' : 'false');
+                    this.textContent = nextInCart ? 'Remove from Savings Cart' : 'Add to Savings Cart';
+                    this.classList.toggle('btn-outline-success', !nextInCart);
+                    this.classList.toggle('btn-outline-danger', nextInCart);
+                });
+            }
+        })();
+    </script>
+    <script>
+        (function () {
+            // Hero: small image is already painted (and usually cached); fetch the HD art off-screen,
+            // decode it, then swap. If the HD file is missing (404) the small image simply stays.
+            var hero = document.getElementById('gdHeroImg');
+            if (hero && hero.dataset.hd) {
+                var hd = new Image();
+                hd.decoding = 'async';
+                hd.onload = function () {
+                    var apply = function () { hero.src = hd.src; hero.removeAttribute('data-hd'); };
+                    if (hd.decode) { hd.decode().then(apply, apply); } else { apply(); }
+                };
+                hd.src = hero.dataset.hd;
+            }
+
+            // "Back" returns to the exact page/filters the visitor came from when they came from this site.
+            var back = document.getElementById('gdBack');
+            if (back) {
+                back.addEventListener('click', function (e) {
+                    try {
+                        if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+                            e.preventDefault();
+                            history.back();
+                        }
+                    } catch (_) { /* fall back to the link */ }
+                });
+            }
+        })();
+    </script>
+}
